@@ -1,0 +1,13 @@
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+coverage/
+*.log
+.terraform/
+*.tfstate*
+*.tfvars
+*.tfvars.json
+!*.example.tfvars
+crash.log
