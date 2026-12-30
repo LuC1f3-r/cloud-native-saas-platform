@@ -30,7 +30,7 @@ This is a portfolio project with synthetic data. The point is the engineering de
 - **Delivery:** Docker image, Docker Compose for local development, GitHub Actions CI with PostgreSQL and Redis test services, and Kubernetes deployment/migration manifests.
 - **Infrastructure as code:** [AWS Terraform draft](infra/terraform/README.md) for VPC, ECR, EKS, PostgreSQL and Redis. No cloud resources have been provisioned.
 
-See [architecture and trade-offs](docs/architecture.md) and [initial verification results](docs/verification.md). This is a portfolio implementation rather than a production deployment.
+See [current and target architecture, component status and trade-offs](docs/architecture.md) and [initial verification results](docs/verification.md). This is a portfolio implementation rather than a production deployment.
 
 ## Run locally with Docker
 
@@ -100,9 +100,10 @@ The templates in `deploy/k8s/` assume PostgreSQL and Redis already exist and are
 
 ## Next milestones
 
-- Validate the Terraform plan in an authorized AWS environment and verify the Kubernetes deployment (without provisioning paid resources automatically).
-- OIDC/RBAC and PostgreSQL row-level security.
-- Cancellation, cursor pagination, load tests, OpenTelemetry traces and alert/runbook documentation.
-- Calendar availability, pagination, booking cancellation and additional dashboard capabilities.
+- Build transactional outbox publishing, an SQS queue worker, retry/DLQ handling and idempotent processing tests.
+- Add Helm packaging and AWS ALB ingress; validate the Kubernetes deployment and Terraform plan without provisioning paid resources automatically.
+- Strengthen tenant authentication with OIDC/RBAC and PostgreSQL row-level security.
+- Add OpenTelemetry traces, queue metrics, alerting/runbooks and load tests.
+- Add cursor pagination, calendar availability, booking cancellation and dashboard improvements.
 
 No cloud resources have been provisioned. The system uses synthetic demonstration data and does not contain employer/customer code or data.
