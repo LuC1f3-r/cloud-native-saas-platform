@@ -92,7 +92,7 @@ npm ci
 npm test
 ```
 
-HTTP tests use a deterministic in-memory adapter and real HTTP requests. To run database and Redis integration tests, set `TEST_DATABASE_URL` to a disposable, migrated PostgreSQL database and `TEST_REDIS_URL` to a test Redis instance. CI configures both automatically. Never point tests at production.
+HTTP tests use a deterministic in-memory adapter and real HTTP requests. To run database and Redis integration tests, set `TEST_DATABASE_URL` to a disposable, migrated PostgreSQL database and `TEST_REDIS_URL` to a test Redis instance. CI configures both automatically. With both variables set, the system test starts the real application process and exercises a complete booking flow. All eight tests passed in local verification against PostgreSQL 17.12 and Redis 7.4.2. Never point tests at production.
 
 ## Kubernetes
 

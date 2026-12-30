@@ -7,11 +7,12 @@
 | PostgreSQL 17.12 SQL migration | Passed on a temporary PostgreSQL instance |
 | PostgreSQL integration test | Passed: concurrent idempotent retries, same-resource conflict, cross-tenant isolation |
 | Dashboard JavaScript syntax | Passed; static content served in HTTP test. Browser E2E pending. |
-| Redis integration | Written, not run locally; CI provisions Redis |
+| Redis 7.4.2 integration | Passed: atomic rate limit and tenant isolation with expiring keys |
+| Full system test | Passed: actual server launched with PostgreSQL and Redis, dashboard served, parallel booking retry and tenant isolation verified |
 | Docker Compose/Kubernetes/CI YAML | Parsed successfully |
 | Docker image build and Kubernetes rollout | Not run locally; no local Docker daemon or Kubernetes cluster |
 | Terraform format check and provider initialization | Passed |
 | Terraform validate | Not completed locally: provider process could not initialize its plugin communication channel in the sandbox. CI is configured to run validation. |
 | AWS Terraform plan/deployment | Not run; no cloud resources created |
 
-Local HTTP test results are based on the in-memory adapter. The separate PostgreSQL integration test is the evidence for real database concurrency, not the HTTP mock. Do not interpret this report as a successful cloud deployment or a production readiness claim.
+Local HTTP test results are based on the in-memory adapter. The separate PostgreSQL integration test and full system test verify actual database concurrency. All eight tests passed together with PostgreSQL 17.12 and Redis 7.4.2. Do not interpret this report as a successful cloud deployment or a production readiness claim.
