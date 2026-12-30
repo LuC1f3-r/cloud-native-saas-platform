@@ -3,9 +3,10 @@
 | Check | Result |
 | --- | --- |
 | TypeScript build | Passed |
-| HTTP API tests | Four passed: authentication, tenancy, idempotency, overlap/adjacency, validation and metrics |
+| HTTP API tests | Five passed: authentication, tenancy, idempotency, overlap/adjacency, validation, metrics and static dashboard delivery |
 | PostgreSQL 17.12 SQL migration | Passed on a temporary PostgreSQL instance |
 | PostgreSQL integration test | Passed: concurrent idempotent retries, same-resource conflict, cross-tenant isolation |
+| Dashboard JavaScript syntax | Passed; static content served in HTTP test. Browser E2E pending. |
 | Redis integration | Written, not run locally; CI provisions Redis |
 | Docker Compose/Kubernetes/CI YAML | Parsed successfully |
 | Docker image build and Kubernetes rollout | Not run locally; no local Docker daemon or Kubernetes cluster |

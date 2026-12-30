@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Slotline | Booking workspace</title>
+  <link rel="stylesheet" href="/dashboard.css">
+  <script src="/dashboard.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="brand-mark" aria-hidden="true">S</span><span>slotline<span class="dot">.</span></span></div>
+    <span class="badge">SaaS demo workspace</span>
+  </header>
+  <main>
+    <section class="intro">
+      <div><p class="eyebrow">MULTI-TENANT BOOKING PLATFORM</p><h1>Make every slot count.</h1><p>Manage resources and reserve time without crossing tenant boundaries or double-booking a slot.</p></div>
+      <div class="health" id="health" role="status">Checking service status…</div>
+    </section>
+    <section class="card connect" aria-labelledby="connect-heading">
+      <div><h2 id="connect-heading">Connect to your workspace</h2><p>Use the API key configured for your tenant. The key is never stored in your browser.</p></div>
+      <form id="connect-form">
+        <label for="api-key">Tenant API key</label>
+        <div class="inline"><input type="password" id="api-key" placeholder="Enter tenant API key" autocomplete="off" required><button type="submit">Connect</button><button type="button" id="disconnect" class="secondary" disabled>Disconnect</button></div>
+      </form>
+    </section>
+    <div id="notice" class="notice" role="status" aria-live="polite" hidden></div>
+    <section class="stats" aria-label="Workspace overview">
+      <div class="card stat"><span>Resources</span><strong id="resource-count">—</strong></div>
+      <div class="card stat"><span>Bookings</span><strong id="booking-count">—</strong></div>
+      <div class="card stat"><span>Local timezone</span><strong class="small" id="timezone">—</strong></div>
+    </section>
+    <section class="grid">
+      <div class="card">
+        <div class="section-head"><div><p class="eyebrow">01 · INVENTORY</p><h2>Resources</h2></div><button type="button" class="secondary" id="refresh" disabled>Refresh</button></div>
+        <form id="resource-form"><label for="resource-name">Resource name</label><div class="inline"><input id="resource-name" maxlength="120" placeholder="Meeting room A" required disabled><button type="submit" disabled>Create</button></div></form>
+        <ul id="resources" class="resource-list"><li class="empty">Connect to view your resources.</li></ul>
+      </div>
+      <div class="card">
+        <p class="eyebrow">02 · RESERVATIONS</p><h2>New booking</h2>
+        <form id="booking-form" class="booking-form">
+          <label for="resource">Resource</label><select id="resource" required disabled><option value="">Choose a resource</option></select>
+          <label for="start">Starts at</label><input type="datetime-local" id="start" required disabled>
+          <label for="end">Ends at</label><input type="datetime-local" id="end" required disabled>
+          <button type="submit" disabled>Reserve slot</button>
+          <p class="muted">Times use your browser’s local timezone. The service stores UTC instants.</p>
+        </form>
+      </div>
+    </section>
+    <section class="card table-card"><p class="eyebrow">03 · ACTIVITY</p><h2>Tenant bookings</h2><p class="muted">Most recent 100 reservations returned by the API.</p><div class="table-wrap"><table><thead><tr><th>Resource</th><th>Start</th><th>End</th><th>Booking ID</th></tr></thead><tbody id="bookings"><tr><td colspan="4" class="empty">Connect to view your bookings.</td></tr></tbody></table></div></section>
+    <footer>Slotline · Portfolio demonstration. No cloud deployment or production customer data.</footer>
+  </main>
+</body>
+</html>

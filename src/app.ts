@@ -1,4 +1,5 @@
 import express, { type Request, type Response, type NextFunction } from 'express';
+import { resolve } from 'node:path';
 import { createHash, timingSafeEqual, randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { DomainError, normalizeBooking, type BookingStore } from './domain.js';
@@ -27,6 +28,13 @@ export function createApp({ store, credentials, limiter, readiness, log = record
     });
     next();
   });
+  app.use((req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Content-Security-Policy', "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; base-uri 'none'; frame-ancestors 'none'");
+    if (req.path.startsWith('/v1/')) res.setHeader('Cache-Control', 'no-store');
+    next();
+  });
+  app.use(express.static(resolve(process.cwd(), 'web'), { index: 'index.html' }));
   app.use(express.json({ limit: '16kb' }));
   app.get('/health/live', (_req, res) => { res.json({ status: 'ok' }); });
   app.get('/health/ready', async (_req, res) => {

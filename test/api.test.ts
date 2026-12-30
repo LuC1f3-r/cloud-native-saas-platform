@@ -63,3 +63,12 @@ test('emits metrics without tenant or credential labels', async () => {
   assert.match(metrics,/booking_http_requests_total/);
   assert(!metrics.includes(a));
 });
+test('serves the same-origin booking dashboard', async () => {
+  const html = await request('/');
+  assert.equal(html.status,200);
+  assert.match(await html.text(),/Slotline/);
+  assert.match(html.headers.get('content-security-policy') ?? '',/frame-ancestors 'none'/);
+  const js = await request('/dashboard.js');
+  assert.equal(js.status,200);
+  assert.match(await js.text(),/Idempotency-Key/);
+});

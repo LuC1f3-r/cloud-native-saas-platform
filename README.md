@@ -2,8 +2,27 @@
 
 A TypeScript/Node.js portfolio project demonstrating cloud-oriented SaaS engineering: tenant isolation, transactional bookings, retry safety, Redis, containers, automated tests and production-oriented observability.
 
+## Why this project exists
+
+Booking systems have to preserve availability when multiple tenants and requests race for the same resource. A cloud-native application must keep that invariant even when separate instances handle retries, services restart, and infrastructure scales. Slotline is a compact, independently built example of those problems: each tenant manages its own resources, reserves time, and receives a stable booking response if the client retries.
+
+The codebase brings the concerns of a cloud software engineer into one project:
+
+| Engineering concern | Implementation |
+| --- | --- |
+| Backend APIs and SaaS | TypeScript, Express, credential-derived tenant identity, strict input validation |
+| SQL | PostgreSQL constraints, transaction-safe idempotency, tenant-scoped queries |
+| NoSQL | Redis transient rate-limit counters |
+| Reliability | Concurrent overlap protection, retry handling, health probes, graceful shutdown |
+| Observability | Request IDs, structured logs, low-cardinality counters |
+| Delivery | Docker, Compose, CI, Kubernetes manifests, Terraform AWS infrastructure |
+| Testing | HTTP contract tests and database/Redis integration tests |
+
+This is a portfolio project with synthetic data. The point is the engineering decisions and demonstrable behavior, not a claim of operating a live commercial service.
+
 ## Current implementation
 
+- **Booking dashboard:** connect with a tenant credential, create resources, reserve non-overlapping slots and view bookings in your local timezone.
 - **REST APIs:** authenticated resource creation/listing and booking creation/listing.
 - **PostgreSQL:** tenant-scoped relational data, composite foreign keys, exclusion constraints that reject overlapping bookings across API replicas, and transaction-safe idempotency.
 - **Redis:** per-tenant rate limits with atomic counter/expiry.
@@ -23,6 +42,8 @@ curl -fsS http://localhost:3000/health/ready
 ```
 
 Compose starts PostgreSQL and Redis, executes the SQL migration, then runs the API. Only the loopback API port is published.
+
+Open **http://localhost:3000** in a browser. Paste one of the configured tenant API keys, create a resource and reserve a time. Disconnect and connect with the second key to demonstrate isolation. The dashboard keeps the key in memory only and retries unchanged booking requests with the same idempotency key.
 
 For a local Node.js 24+ development environment with PostgreSQL and Redis already running, set `DATABASE_URL`, `REDIS_URL` and `TENANT_API_KEYS` (JSON array of tenantId/key objects). Run:
 
@@ -82,6 +103,6 @@ The templates in `deploy/k8s/` assume PostgreSQL and Redis already exist and are
 - Validate the Terraform plan in an authorized AWS environment and verify the Kubernetes deployment (without provisioning paid resources automatically).
 - OIDC/RBAC and PostgreSQL row-level security.
 - Cancellation, cursor pagination, load tests, OpenTelemetry traces and alert/runbook documentation.
-- A web dashboard for availability, resource management and bookings.
+- Calendar availability, pagination, booking cancellation and additional dashboard capabilities.
 
 No cloud resources have been provisioned. The system uses synthetic demonstration data and does not contain employer/customer code or data.
