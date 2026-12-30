@@ -1,0 +1,16 @@
+# Initial verification (2026-12-30)
+
+| Check | Result |
+| --- | --- |
+| TypeScript build | Passed |
+| HTTP API tests | Four passed: authentication, tenancy, idempotency, overlap/adjacency, validation and metrics |
+| PostgreSQL 17.12 SQL migration | Passed on a temporary PostgreSQL instance |
+| PostgreSQL integration test | Passed: concurrent idempotent retries, same-resource conflict, cross-tenant isolation |
+| Redis integration | Written, not run locally; CI provisions Redis |
+| Docker Compose/Kubernetes/CI YAML | Parsed successfully |
+| Docker image build and Kubernetes rollout | Not run locally; no local Docker daemon or Kubernetes cluster |
+| Terraform format check and provider initialization | Passed |
+| Terraform validate | Not completed locally: provider process could not initialize its plugin communication channel in the sandbox. CI is configured to run validation. |
+| AWS Terraform plan/deployment | Not run; no cloud resources created |
+
+Local HTTP test results are based on the in-memory adapter. The separate PostgreSQL integration test is the evidence for real database concurrency, not the HTTP mock. Do not interpret this report as a successful cloud deployment or a production readiness claim.
