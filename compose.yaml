@@ -41,5 +41,21 @@ services:
         condition: service_completed_successfully
       redis:
         condition: service_healthy
+  publisher:
+    build: .
+    environment:
+      DATABASE_URL: postgresql://booking:${POSTGRES_PASSWORD}@postgres:5432/booking
+    command: ["node","dist/src/event-process.js","publisher"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+  worker:
+    build: .
+    environment:
+      DATABASE_URL: postgresql://booking:${POSTGRES_PASSWORD}@postgres:5432/booking
+    command: ["node","dist/src/event-process.js","worker"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
 volumes:
   pgdata:

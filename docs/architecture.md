@@ -7,7 +7,11 @@ flowchart LR
   C[Client] --> A[Booking API replicas]
   A --> K[API key to tenant mapping]
   K --> R[(Redis rate limit)]
-  K --> P[(PostgreSQL)]
+  K --> P[(PostgreSQL + transactional outbox)]
+  P --> PUB[Publisher]
+  PUB --> Q[Durable local queue or SQS adapter]
+  Q --> W[Independent worker]
+  W --> P
   A --> M[Health, logs, metrics]
 ```
 
@@ -65,15 +69,15 @@ flowchart TB
 | Docker, GitHub Actions, Kubernetes | Configuration committed; container and cluster rollout verification pending. |
 | Terraform AWS infrastructure | Initial VPC, ECR, EKS, PostgreSQL and Redis template; cloud plan and provider validation pending. |
 | Load balancer and Helm | Planned: AWS Load Balancer Controller, ingress, Helm charts for API, migration and worker. |
-| SQS and DLQ | Planned: transactional outbox, message publisher, retry policy and dead-letter queue. |
-| Queue worker | Planned: bounded concurrency, idempotent consumer, retries, visibility timeout, safe acknowledgement. |
+| SQS and DLQ | Transactional outbox, publisher, local durable queue and dead-letter retention implemented. Standard SQS SDK transport tested against local protocol stub. AWS redrive configuration and live verification pending. |
+| Queue worker | Independent single-message polling process, receipt-based acknowledgement after idempotent synthetic DB effect, retry by visibility timeout. Scale horizontally; local crash recovery tested. |
 | Tracing | Planned: OpenTelemetry context propagation for API, PostgreSQL, Redis and queue processing. Structured logs, health and counters already implemented. |
 
 ### Asynchronous processing design
 
 Keep booking availability decisions synchronous and atomic in PostgreSQL. On booking confirmation, write a domain event to an outbox record in the same database transaction as the booking. An independently scaled publisher forwards pending events to SQS. Workers process follow-up effects such as booking notifications; they do not decide booking availability.
 
-The publisher and consumer must tolerate at-least-once delivery. Use stable event IDs, an idempotent processing ledger, bounded retries, an appropriate visibility timeout, and a DLQ with an explicit redrive procedure. A successful retry must not produce duplicate side effects. Test database failures before commit, publisher failure after send, repeated messages, worker crashes before acknowledgement and poison messages. Local tests can use a queue test adapter or emulator; distinguish those from live AWS integration tests.
+The implemented publisher claims one outbox row with a token and 30-second lease, uses capped backoff on send failure, and conditionally marks it published. A crash after a successful send can create duplicate deliveries. The separately running worker validates the versioned event against the outbox and inserts a synthetic effect keyed by event ID before acknowledging. PostgreSQL-backed local delivery uses a visibility lease and dead-letter retention; standard SQS uses broker redrive, which must be configured on AWS. Local tests cover rollback, duplicate publication, stale publisher lease, backoff, consumer commit before acknowledgement, poison messages and the two real processes. Only the database effect is deduplicated; external effects require an independent idempotency strategy. The SQS SDK transport is verified only with a local HTTP protocol stub, not AWS.
 
 ### Delivery path
 
@@ -83,7 +87,7 @@ Keep the API and queue worker as independently scaled deployments with shared ve
 
 This is an independently built demonstration, not an employer's implementation. API keys are a minimal demo mechanism; replace static credentials with verified OAuth/OIDC, role-based authorization and rotation before customer deployment. Add TLS, secret management, audited tenancy boundaries, migration ownership, retention/deletion, backup/restore, workload autoscaling, telemetry export, load testing, and incident runbooks. A shared DB uses application-enforced tenancy and composite keys today; add DB row-level security with transaction-local tenant context as defense in depth.
 
-The target cloud architecture is private PostgreSQL and Redis, two or more API pods on managed Kubernetes, an image registry, workload identity, secrets supplied by the deployment platform, restricted ingress and an observability stack. This milestone ships local containers and Kubernetes workload manifests; it has not provisioned an AWS environment. A Terraform AWS infrastructure draft is included; validate its plan and deployment in an authorized environment before provisioning.
+The target cloud architecture is private PostgreSQL and Redis, two or more API pods on managed Kubernetes, an image registry, workload identity, secrets supplied by the deployment platform, restricted ingress and an observability stack. This milestone ships local container definitions for API/publisher/worker and Kubernetes manifests for the API and migration; worker/publisher cluster packaging remains pending. It has not provisioned an AWS environment. A Terraform AWS infrastructure draft is included; validate its plan and deployment in an authorized environment before provisioning.
 
 ## Data and scale tradeoffs
 

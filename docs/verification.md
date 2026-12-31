@@ -16,3 +16,13 @@
 | AWS Terraform plan/deployment | Not run; no cloud resources created |
 
 Local HTTP test results are based on the in-memory adapter. The separate PostgreSQL integration test and full system test verify actual database concurrency. All eight tests passed together with PostgreSQL 17.12 and Redis 7.4.2. Do not interpret this report as a successful cloud deployment or a production readiness claim.
+
+## Event-processing milestone (2026-12-31)
+
+- PostgreSQL migration 002 adds the transactional outbox, development queue and synthetic confirmation ledger.
+- The real PostgreSQL integration test checks rollback of a booking when the event insert fails, concurrent booking retries, no event for overlaps, duplicate sends after lease expiration, transient send backoff and stale lease fencing.
+- Consumer checks cover committed effect followed by failed acknowledgement, duplicate deliveries, mismatched events and retention after delivery attempts are exhausted.
+- The actual publisher and worker processes also run against an isolated test schema.
+- The actual AWS SQS SDK sends, receives and deletes messages against a local protocol stub; no AWS API was contacted.
+- Full suite: 10 tests passed (PostgreSQL 17.12, Redis 7.4.2); no skips. Docker execution, cloud SQS/DLQ configuration and Kubernetes worker/Helm deployment remain unverified. No cloud resources created.
+- Previous baseline commit [2bf2844](https://github.com/LuC1f3-r/cloud-native-saas-platform/commit/2bf284428576805e06f6a8c994c1655da7af8ccb) passed [both GitHub Actions jobs](https://github.com/LuC1f3-r/cloud-native-saas-platform/actions/runs/52813345111), including Docker image build and Terraform validate. That run predates event processing; the new commit requires its own CI run.

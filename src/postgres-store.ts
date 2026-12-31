@@ -39,8 +39,12 @@ export class PostgresStore implements BookingStore {
       const result = await client.query<BookingRow>(
         'INSERT INTO bookings (id,tenant_id,resource_id,starts_at,ends_at,idempotency_key,request_fingerprint) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING *',
         [randomUUID(), tenantId, input.resourceId, input.startsAt, input.endsAt, key, fingerprint]);
+      const created = result.rows[0]!;
+      // Persist the event in the same transaction, never on an idempotent replay.
+      await client.query('INSERT INTO booking_outbox (id,tenant_id,booking_id,occurred_at) VALUES ($1,$2,$3,$4)',
+        [randomUUID(), tenantId, created.id, created.created_at]);
       await client.query('COMMIT');
-      return { booking: booking(result.rows[0]!), replayed: false };
+      return { booking: booking(created), replayed: false };
     } catch (error) {
       try { await client.query('ROLLBACK'); } catch (rollbackError) { rollbackFailure = rollbackError as Error; }
       if (typeof error === 'object' && error !== null && 'code' in error && error.code === '23P01')

@@ -13,10 +13,10 @@ The codebase brings the concerns of a cloud software engineer into one project:
 | Backend APIs and SaaS | TypeScript, Express, credential-derived tenant identity, strict input validation |
 | SQL | PostgreSQL constraints, transaction-safe idempotency, tenant-scoped queries |
 | NoSQL | Redis transient rate-limit counters |
-| Reliability | Concurrent overlap protection, retry handling, health probes, graceful shutdown |
+| Reliability | Concurrent overlap protection, transactional outbox, retry-safe consumers, health probes, graceful shutdown |
 | Observability | Request IDs, structured logs, low-cardinality counters |
 | Delivery | Docker, Compose, CI, Kubernetes manifests, Terraform AWS infrastructure |
-| Testing | HTTP contract tests and database/Redis integration tests |
+| Testing | HTTP contract, PostgreSQL/Redis integration, queue crash recovery and SQS SDK contract tests |
 
 This is a portfolio project with synthetic data. The point is the engineering decisions and demonstrable behavior, not a claim of operating a live commercial service.
 
@@ -26,6 +26,7 @@ This is a portfolio project with synthetic data. The point is the engineering de
 - **REST APIs:** authenticated resource creation/listing and booking creation/listing.
 - **PostgreSQL:** tenant-scoped relational data, composite foreign keys, exclusion constraints that reject overlapping bookings across API replicas, and transaction-safe idempotency.
 - **Redis:** per-tenant rate limits with atomic counter/expiry.
+- **Asynchronous bookings:** transactional outbox with stable event IDs, independently running publisher and worker, a durable local queue with visibility leases and dead-letter retention, and an optional standard AWS SQS transport. The worker records a synthetic booking confirmation, not a real email or payment.
 - **Reliability:** input validation, UTC normalization, structured request logs, request IDs, readiness/liveness endpoints and Prometheus-format counters.
 - **Delivery:** Docker image, Docker Compose for local development, GitHub Actions CI with PostgreSQL and Redis test services, and Kubernetes deployment/migration manifests.
 - **Infrastructure as code:** [AWS Terraform draft](infra/terraform/README.md) for VPC, ECR, EKS, PostgreSQL and Redis. No cloud resources have been provisioned.
@@ -41,7 +42,7 @@ docker compose up --build
 curl -fsS http://localhost:3000/health/ready
 ```
 
-Compose starts PostgreSQL and Redis, executes the SQL migration, then runs the API. Only the loopback API port is published.
+Compose starts PostgreSQL and Redis, executes the SQL migrations, then runs the API, event publisher and worker. Only the loopback API port is published.
 
 Open **http://localhost:3000** in a browser. Paste one of the configured tenant API keys, create a resource and reserve a time. Disconnect and connect with the second key to demonstrate isolation. The dashboard keeps the key in memory only and retries unchanged booking requests with the same idempotency key.
 
@@ -53,6 +54,8 @@ npm run build
 npm run migrate
 npm start
 ```
+
+In two additional terminals with the same `DATABASE_URL`, run `npm run publisher` and `npm run worker`. Both default to a durable PostgreSQL-backed local transport.
 
 ## Demo workflow
 
@@ -92,7 +95,24 @@ npm ci
 npm test
 ```
 
-HTTP tests use a deterministic in-memory adapter and real HTTP requests. To run database and Redis integration tests, set `TEST_DATABASE_URL` to a disposable, migrated PostgreSQL database and `TEST_REDIS_URL` to a test Redis instance. CI configures both automatically. With both variables set, the system test starts the real application process and exercises a complete booking flow. All eight tests passed in local verification against PostgreSQL 17.12 and Redis 7.4.2. Never point tests at production.
+HTTP tests use a deterministic in-memory adapter and real HTTP requests. To run database and Redis integration tests, set `TEST_DATABASE_URL` to a disposable, migrated PostgreSQL database and `TEST_REDIS_URL` to a test Redis instance. CI configures both automatically. With both variables set, the system test starts the real application process and exercises a complete booking flow. See [verification](docs/verification.md) for the latest real-service results. The queue tests simulate a send/mark crash, consumer commit/ack crash and poison delivery; a separate local HTTP protocol stub exercises the real AWS SDK without contacting AWS. Never point tests at production.
+
+## Event processing
+
+Each new booking inserts one `booking.confirmed.v1` event in the same PostgreSQL transaction. Replay returns the original booking without writing another event. A publisher claims pending rows using `FOR UPDATE SKIP LOCKED`, leases each row for 30 seconds, sends it, then records publication. A send failure schedules capped exponential backoff (2–60 seconds); a crash after sending can cause duplicate delivery. Unpublished events are retained for retry rather than dropped.
+
+The independent worker validates the event against the outbox, inserts an idempotent synthetic confirmation effect using the stable event ID and acknowledges only after the database statement commits. The local queue uses a 30-second visibility lease and retains messages in a dead-letter state after five failed/unacknowledged deliveries. This demonstrates at-least-once transport with a deduplicated database effect, **not exactly-once external delivery**. A real email/payment integration needs its own idempotency or compensation design.
+
+Inspect the synthetic demo in the local database:
+
+```sql
+SELECT id, booking_id, attempts, published_at FROM booking_outbox;
+SELECT event_id, booking_id, processed_at FROM booking_confirmation_effects;
+SELECT id, event_id, attempts, dead_lettered_at FROM local_booking_queue
+WHERE dead_lettered_at IS NOT NULL;
+```
+
+To use AWS, configure both publisher and worker with the same standard queue URL via `QUEUE_URL`, AWS region and workload credentials. The publisher needs SendMessage; the worker needs ReceiveMessage and DeleteMessage. Configure the queue's redrive policy, DLQ and retention before starting the processes. SQS long polling is 10 seconds and the receive visibility timeout is 30 seconds. Do not use static AWS keys in source. AWS infrastructure and live messaging are not yet verified. Inspect and correct poison-message causes before redrive; never replay blindly. Keep published outbox records for at least the maximum delivery/redrive window; hard-deleting a booking cascades demo records and is not a supported booking operation.
 
 ## Kubernetes
 
@@ -100,7 +120,7 @@ The templates in `deploy/k8s/` assume PostgreSQL and Redis already exist and are
 
 ## Next milestones
 
-- Build transactional outbox publishing, an SQS queue worker, retry/DLQ handling and idempotent processing tests.
+- Add Terraform-managed SQS/DLQ, scoped workload permissions, monitoring and an authorized AWS integration test.
 - Add Helm packaging and AWS ALB ingress; validate the Kubernetes deployment and Terraform plan without provisioning paid resources automatically.
 - Strengthen tenant authentication with OIDC/RBAC and PostgreSQL row-level security.
 - Add OpenTelemetry traces, queue metrics, alerting/runbooks and load tests.
