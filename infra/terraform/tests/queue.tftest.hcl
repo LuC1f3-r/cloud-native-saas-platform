@@ -21,6 +21,22 @@ mock_provider "aws" {
       url = "https://sqs.us-east-1.amazonaws.com/123456789012/booking-demo-booking-dlq"
     }
   }
+  # Make each computed role ARN available during the plan, so the
+  # association assertion can detect any publisher/worker role swap.
+  override_resource {
+    target          = aws_iam_role.event_workload["publisher"]
+    override_during = plan
+    values = {
+      arn = "arn:aws:iam::123456789012:role/booking-demo-publisher"
+    }
+  }
+  override_resource {
+    target          = aws_iam_role.event_workload["worker"]
+    override_during = plan
+    values = {
+      arn = "arn:aws:iam::123456789012:role/booking-demo-worker"
+    }
+  }
   override_resource {
     target = aws_eks_cluster.booking
     values = {
