@@ -29,7 +29,7 @@ This is a portfolio project with synthetic data. The point is the engineering de
 - **Asynchronous bookings:** transactional outbox with stable event IDs, independently running publisher and worker, a durable local queue with visibility leases and dead-letter retention, and an optional standard AWS SQS transport. The worker records a synthetic booking confirmation, not a real email or payment.
 - **Reliability:** input validation, UTC normalization, structured request logs, request IDs, readiness/liveness endpoints and Prometheus-format counters.
 - **Delivery:** Docker image, Docker Compose for local development, GitHub Actions CI with PostgreSQL and Redis test services, and Kubernetes deployment/migration manifests.
-- **Infrastructure as code:** [AWS Terraform draft](infra/terraform/README.md) for VPC, ECR, EKS, PostgreSQL and Redis. No cloud resources have been provisioned.
+- **Infrastructure as code:** [AWS Terraform draft](infra/terraform/README.md) for VPC, ECR, EKS, PostgreSQL, Redis, SQS/DLQ and workload-scoped IAM. No cloud resources have been provisioned.
 
 See [current and target architecture, component status and trade-offs](docs/architecture.md) and [initial verification results](docs/verification.md). This is a portfolio implementation rather than a production deployment.
 
@@ -112,7 +112,7 @@ SELECT id, event_id, attempts, dead_lettered_at FROM local_booking_queue
 WHERE dead_lettered_at IS NOT NULL;
 ```
 
-To use AWS, configure both publisher and worker with the same standard queue URL via `QUEUE_URL`, AWS region and workload credentials. The publisher needs SendMessage; the worker needs ReceiveMessage and DeleteMessage. Configure the queue's redrive policy, DLQ and retention before starting the processes. SQS long polling is 10 seconds and the receive visibility timeout is 30 seconds. Do not use static AWS keys in source. AWS infrastructure and live messaging are not yet verified. Inspect and correct poison-message causes before redrive; never replay blindly. Keep published outbox records for at least the maximum delivery/redrive window; hard-deleting a booking cascades demo records and is not a supported booking operation.
+To use AWS, configure both publisher and worker with the same standard queue URL via `QUEUE_URL`, AWS region and workload credentials. The publisher needs SendMessage; the worker needs ReceiveMessage and DeleteMessage. The Terraform template defines the encrypted source queue and DLQ, five-receive redrive and separate EKS Pod Identity roles. See the [queue configuration and deployment contract](infra/terraform/README.md#booking-event-queues). SQS long polling is 10 seconds and the receive visibility timeout is 30 seconds. Do not use static AWS keys in source. AWS infrastructure and live messaging are not yet verified. Inspect and correct poison-message causes before redrive; never replay blindly. Keep published outbox records for at least the maximum delivery/redrive window; hard-deleting a booking cascades demo records and is not a supported booking operation.
 
 ## Kubernetes
 
@@ -120,7 +120,7 @@ The templates in `deploy/k8s/` assume PostgreSQL and Redis already exist and are
 
 ## Next milestones
 
-- Add Terraform-managed SQS/DLQ, scoped workload permissions, monitoring and an authorized AWS integration test.
+- Add queue-depth/DLQ monitoring and an authorized AWS integration test; SQS/DLQ and scoped IAM are defined in Terraform.
 - Add Helm packaging and AWS ALB ingress; validate the Kubernetes deployment and Terraform plan without provisioning paid resources automatically.
 - Strengthen tenant authentication with OIDC/RBAC and PostgreSQL row-level security.
 - Add OpenTelemetry traces, queue metrics, alerting/runbooks and load tests.

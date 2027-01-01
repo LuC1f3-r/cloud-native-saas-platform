@@ -66,10 +66,10 @@ flowchart TB
 | --- | --- |
 | Booking API and tenant isolation | Implemented and locally tested. API-key-based tenant identification; OIDC and RBAC planned. |
 | PostgreSQL and Redis | Implemented and integration-tested. |
-| Docker, GitHub Actions, Kubernetes | Configuration committed; container and cluster rollout verification pending. |
-| Terraform AWS infrastructure | Initial VPC, ECR, EKS, PostgreSQL and Redis template; cloud plan and provider validation pending. |
+| Docker, GitHub Actions, Kubernetes | Docker image and application CI passed for the event-processing baseline; Kubernetes rollout pending. |
+| Terraform AWS infrastructure | VPC, ECR, EKS, PostgreSQL, Redis and queue infrastructure defined. CI validation and the mocked queue configuration/identity plan test passed. Live plan/deployment pending. |
 | Load balancer and Helm | Planned: AWS Load Balancer Controller, ingress, Helm charts for API, migration and worker. |
-| SQS and DLQ | Transactional outbox, publisher, local durable queue and dead-letter retention implemented. Standard SQS SDK transport tested against local protocol stub. AWS redrive configuration and live verification pending. |
+| SQS and DLQ | Transactional outbox, publisher, local durable queue and dead-letter retention implemented. Standard SQS SDK transport tested against local protocol stub. Terraform defines SSE-SQS, TLS-only transport, 30-second visibility, five-receive redrive and a dedicated 14-day DLQ. Live verification pending. |
 | Queue worker | Independent single-message polling process, receipt-based acknowledgement after idempotent synthetic DB effect, retry by visibility timeout. Scale horizontally; local crash recovery tested. |
 | Tracing | Planned: OpenTelemetry context propagation for API, PostgreSQL, Redis and queue processing. Structured logs, health and counters already implemented. |
 
@@ -77,11 +77,11 @@ flowchart TB
 
 Keep booking availability decisions synchronous and atomic in PostgreSQL. On booking confirmation, write a domain event to an outbox record in the same database transaction as the booking. An independently scaled publisher forwards pending events to SQS. Workers process follow-up effects such as booking notifications; they do not decide booking availability.
 
-The implemented publisher claims one outbox row with a token and 30-second lease, uses capped backoff on send failure, and conditionally marks it published. A crash after a successful send can create duplicate deliveries. The separately running worker validates the versioned event against the outbox and inserts a synthetic effect keyed by event ID before acknowledging. PostgreSQL-backed local delivery uses a visibility lease and dead-letter retention; standard SQS uses broker redrive, which must be configured on AWS. Local tests cover rollback, duplicate publication, stale publisher lease, backoff, consumer commit before acknowledgement, poison messages and the two real processes. Only the database effect is deduplicated; external effects require an independent idempotency strategy. The SQS SDK transport is verified only with a local HTTP protocol stub, not AWS.
+The implemented publisher claims one outbox row with a token and 30-second lease, uses capped backoff on send failure, and conditionally marks it published. A crash after a successful send can create duplicate deliveries. The separately running worker validates the versioned event against the outbox and inserts a synthetic effect keyed by event ID before acknowledging. PostgreSQL-backed local delivery uses a visibility lease and dead-letter retention; standard SQS uses broker redrive, defined by the infrastructure template. Local tests cover rollback, duplicate publication, stale publisher lease, backoff, consumer commit before acknowledgement, poison messages and the two real processes. Only the database effect is deduplicated; external effects require an independent idempotency strategy. The SQS SDK transport is verified only with a local HTTP protocol stub, not AWS.
 
 ### Delivery path
 
-Keep the API and queue worker as independently scaled deployments with shared versioned domain contracts. Package them with Helm, including configuration, probes, resource requests, migration ordering and optional ingress. Use workload identity for narrowly scoped queue access and attach TLS at the load balancer. Terraform should manage the supporting AWS network, compute, data, queue and monitoring resources. GitHub Actions should test and build images; any cloud deployment needs a separately authorized environment and reviewed plan.
+Keep the API and queue worker as independently scaled deployments with shared versioned domain contracts. Package them with Helm, including configuration, probes, resource requests, migration ordering and optional ingress. The Terraform template defines separate publisher and worker EKS Pod Identity associations; use the matching service accounts for narrowly scoped queue access and attach TLS at the load balancer. Terraform should manage the supporting AWS network, compute, data, queue and monitoring resources. GitHub Actions should test and build images; any cloud deployment needs a separately authorized environment and reviewed plan.
 
 ## Production boundaries
 
