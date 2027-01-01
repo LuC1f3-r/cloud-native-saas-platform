@@ -67,7 +67,7 @@ flowchart TB
 | Booking API and tenant isolation | Implemented and locally tested. API-key-based tenant identification; OIDC and RBAC planned. |
 | PostgreSQL and Redis | Implemented and integration-tested. |
 | Docker, GitHub Actions, Kubernetes | Docker image and application CI passed for the event-processing baseline; Kubernetes rollout pending. |
-| Terraform AWS infrastructure | VPC, ECR, EKS, PostgreSQL, Redis and queue infrastructure defined. Baseline CI validation passed; new queue configuration has mocked plan assertions. Live plan/deployment pending. |
+| Terraform AWS infrastructure | VPC, ECR, EKS, PostgreSQL, Redis and queue infrastructure defined. CI validation and the mocked queue configuration/identity plan test passed. Live plan/deployment pending. |
 | Load balancer and Helm | Planned: AWS Load Balancer Controller, ingress, Helm charts for API, migration and worker. |
 | SQS and DLQ | Transactional outbox, publisher, local durable queue and dead-letter retention implemented. Standard SQS SDK transport tested against local protocol stub. Terraform defines SSE-SQS, TLS-only transport, 30-second visibility, five-receive redrive and a dedicated 14-day DLQ. Live verification pending. |
 | Queue worker | Independent single-message polling process, receipt-based acknowledgement after idempotent synthetic DB effect, retry by visibility timeout. Scale horizontally; local crash recovery tested. |
