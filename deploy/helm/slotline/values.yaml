@@ -1,0 +1,42 @@
+image:
+  repository: booking-api
+  tag: local
+  pullPolicy: IfNotPresent
+
+# Supply these Secrets in the release namespace before installation.
+# Each database Secret contains DATABASE_URL. apiConfig contains REDIS_URL
+# and TENANT_API_KEYS. The migration credential may have elevated DDL rights.
+secrets:
+  apiDatabase: booking-api-db
+  apiConfig: booking-api-config
+  publisherDatabase: booking-publisher-db
+  workerDatabase: booking-worker-db
+  migrationDatabase: booking-migrate-db
+
+api:
+  replicas: 2
+publisher:
+  replicas: 1
+worker:
+  replicas: 1
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: 500m
+    memory: 256Mi
+
+queue:
+  # Local transport uses the PostgreSQL-backed development queue.
+  # For AWS, set transport: sqs plus the Terraform queue URL and region.
+  transport: local
+  url: ""
+  region: ""
+
+ingress:
+  enabled: false
+  scheme: internal
+  host: ""
+  certificateArn: ""

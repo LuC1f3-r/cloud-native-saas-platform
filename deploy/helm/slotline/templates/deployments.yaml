@@ -1,0 +1,91 @@
+{{- range $component := list "api" "publisher" "worker" }}
+{{- $isApi := eq $component "api" }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $.Release.Name }}-{{ $component }}
+  labels:
+    {{- include "slotline.labels" $ | nindent 4 }}
+    app.kubernetes.io/component: {{ $component }}
+spec:
+  replicas: {{ (index $.Values $component).replicas }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: slotline
+      app.kubernetes.io/instance: {{ $.Release.Name | quote }}
+      app.kubernetes.io/component: {{ $component }}
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: slotline
+        app.kubernetes.io/instance: {{ $.Release.Name | quote }}
+        app.kubernetes.io/component: {{ $component }}
+    spec:
+      serviceAccountName: {{ if $isApi }}{{ $.Release.Name }}-api{{ else }}booking-{{ $component }}{{ end }}
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: {{ if $isApi }}20{{ else }}60{{ end }}
+      securityContext:
+        {{- include "slotline.podSecurity" $ | nindent 8 }}
+      containers:
+        - name: {{ $component }}
+          image: {{ include "slotline.image" $ }}
+          imagePullPolicy: {{ $.Values.image.pullPolicy }}
+          {{- if $isApi }}
+          command: ["node", "dist/src/server.js"]
+          ports:
+            - name: http
+              containerPort: 3000
+          {{- else }}
+          command: ["node", "dist/src/event-process.js", {{ $component | quote }}]
+          {{- end }}
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ required (printf "secrets.%sDatabase is required" $component) (index $.Values.secrets (printf "%sDatabase" $component)) | quote }}
+                  key: DATABASE_URL
+            {{- if $isApi }}
+            - name: REDIS_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ required "secrets.apiConfig is required" $.Values.secrets.apiConfig | quote }}
+                  key: REDIS_URL
+            - name: TENANT_API_KEYS
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $.Values.secrets.apiConfig | quote }}
+                  key: TENANT_API_KEYS
+            - name: PORT
+              value: "3000"
+            {{- else if eq $.Values.queue.transport "sqs" }}
+            - name: QUEUE_URL
+              value: {{ $.Values.queue.url | quote }}
+            - name: AWS_REGION
+              value: {{ $.Values.queue.region | quote }}
+            {{- end }}
+          resources:
+            {{- toYaml $.Values.resources | nindent 12 }}
+          securityContext:
+            {{- include "slotline.containerSecurity" $ | nindent 12 }}
+          {{- if $isApi }}
+          startupProbe:
+            httpGet:
+              path: /health/live
+              port: http
+            periodSeconds: 5
+            failureThreshold: 12
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 4
+          livenessProbe:
+            httpGet:
+              path: /health/live
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 2
+          {{- end }}
+{{- end }}
