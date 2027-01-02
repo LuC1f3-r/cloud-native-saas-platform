@@ -66,9 +66,9 @@ flowchart TB
 | --- | --- |
 | Booking API and tenant isolation | Implemented and locally tested. API-key-based tenant identification; OIDC and RBAC planned. |
 | PostgreSQL and Redis | Implemented and integration-tested. |
-| Docker, GitHub Actions, Kubernetes | Docker image and application CI passed for the event-processing baseline; Kubernetes rollout pending. |
+| Docker, GitHub Actions, Kubernetes | Docker image and application CI passed for the event-processing baseline; independently scaled Helm workloads now defined. Kubernetes rollout pending. |
 | Terraform AWS infrastructure | VPC, ECR, EKS, PostgreSQL, Redis and queue infrastructure defined. CI validation and the mocked queue configuration/identity plan test passed. Live plan/deployment pending. |
-| Load balancer and Helm | Planned: AWS Load Balancer Controller, ingress, Helm charts for API, migration and worker. |
+| Load balancer and Helm | Helm chart defines API, migration hook, separate publisher and worker, Service and optional internal AWS ALB ingress. Rendered manifests tested; controller and live rollout pending. |
 | SQS and DLQ | Transactional outbox, publisher, local durable queue and dead-letter retention implemented. Standard SQS SDK transport tested against local protocol stub. Terraform defines SSE-SQS, TLS-only transport, 30-second visibility, five-receive redrive and a dedicated 14-day DLQ. Live verification pending. |
 | Queue worker | Independent single-message polling process, receipt-based acknowledgement after idempotent synthetic DB effect, retry by visibility timeout. Scale horizontally; local crash recovery tested. |
 | Tracing | Planned: OpenTelemetry context propagation for API, PostgreSQL, Redis and queue processing. Structured logs, health and counters already implemented. |
@@ -81,13 +81,13 @@ The implemented publisher claims one outbox row with a token and 30-second lease
 
 ### Delivery path
 
-Keep the API and queue worker as independently scaled deployments with shared versioned domain contracts. Package them with Helm, including configuration, probes, resource requests, migration ordering and optional ingress. The Terraform template defines separate publisher and worker EKS Pod Identity associations; use the matching service accounts for narrowly scoped queue access and attach TLS at the load balancer. Terraform should manage the supporting AWS network, compute, data, queue and monitoring resources. GitHub Actions should test and build images; any cloud deployment needs a separately authorized environment and reviewed plan.
+Keep the API and queue worker as independently scaled deployments with shared versioned domain contracts. The Helm chart packages them with existing Secrets, API probes, resource requests, pre-install/pre-upgrade migration and optional ingress. The Terraform template defines separate publisher and worker EKS Pod Identity associations; use the matching service accounts for narrowly scoped queue access and attach TLS at the load balancer. Terraform should manage the supporting AWS network, compute, data, queue and monitoring resources. GitHub Actions should test and build images; any cloud deployment needs a separately authorized environment and reviewed plan.
 
 ## Production boundaries
 
 This is an independently built demonstration, not an employer's implementation. API keys are a minimal demo mechanism; replace static credentials with verified OAuth/OIDC, role-based authorization and rotation before customer deployment. Add TLS, secret management, audited tenancy boundaries, migration ownership, retention/deletion, backup/restore, workload autoscaling, telemetry export, load testing, and incident runbooks. A shared DB uses application-enforced tenancy and composite keys today; add DB row-level security with transaction-local tenant context as defense in depth.
 
-The target cloud architecture is private PostgreSQL and Redis, two or more API pods on managed Kubernetes, an image registry, workload identity, secrets supplied by the deployment platform, restricted ingress and an observability stack. This milestone ships local container definitions for API/publisher/worker and Kubernetes manifests for the API and migration; worker/publisher cluster packaging remains pending. It has not provisioned an AWS environment. A Terraform AWS infrastructure draft is included; validate its plan and deployment in an authorized environment before provisioning.
+The target cloud architecture is private PostgreSQL and Redis, two or more API pods on managed Kubernetes, an image registry, workload identity, secrets supplied by the deployment platform, restricted ingress and an observability stack. This milestone ships local container definitions and Helm manifests for API/publisher/worker, migration ordering and optional ingress; real cluster verification remains pending. It has not provisioned an AWS environment. A Terraform AWS infrastructure draft is included; validate its plan and deployment in an authorized environment before provisioning.
 
 ## Data and scale tradeoffs
 

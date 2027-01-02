@@ -15,7 +15,7 @@ The codebase brings the concerns of a cloud software engineer into one project:
 | NoSQL | Redis transient rate-limit counters |
 | Reliability | Concurrent overlap protection, transactional outbox, retry-safe consumers, health probes, graceful shutdown |
 | Observability | Request IDs, structured logs, low-cardinality counters |
-| Delivery | Docker, Compose, CI, Kubernetes manifests, Terraform AWS infrastructure |
+| Delivery | Docker, Compose, CI, Helm/Kubernetes, Terraform AWS infrastructure |
 | Testing | HTTP contract, PostgreSQL/Redis integration, queue crash recovery and SQS SDK contract tests |
 
 This is a portfolio project with synthetic data. The point is the engineering decisions and demonstrable behavior, not a claim of operating a live commercial service.
@@ -28,7 +28,7 @@ This is a portfolio project with synthetic data. The point is the engineering de
 - **Redis:** per-tenant rate limits with atomic counter/expiry.
 - **Asynchronous bookings:** transactional outbox with stable event IDs, independently running publisher and worker, a durable local queue with visibility leases and dead-letter retention, and an optional standard AWS SQS transport. The worker records a synthetic booking confirmation, not a real email or payment.
 - **Reliability:** input validation, UTC normalization, structured request logs, request IDs, readiness/liveness endpoints and Prometheus-format counters.
-- **Delivery:** Docker image, Docker Compose for local development, GitHub Actions CI with PostgreSQL and Redis test services, and Kubernetes deployment/migration manifests.
+- **Delivery:** Docker image, Docker Compose for local development, GitHub Actions CI with PostgreSQL and Redis test services, and Helm packaging for API, publisher, worker and migration, alongside legacy Kubernetes manifests.
 - **Infrastructure as code:** [AWS Terraform draft](infra/terraform/README.md) for VPC, ECR, EKS, PostgreSQL, Redis, SQS/DLQ and workload-scoped IAM. No cloud resources have been provisioned.
 
 See [current and target architecture, component status and trade-offs](docs/architecture.md) and [initial verification results](docs/verification.md). This is a portfolio implementation rather than a production deployment.
@@ -116,12 +116,12 @@ To use AWS, configure both publisher and worker with the same standard queue URL
 
 ## Kubernetes
 
-The templates in `deploy/k8s/` assume PostgreSQL and Redis already exist and are reachable. Build and load `booking-api:local` into a local Kubernetes cluster or replace the image reference with the registry image. Create a Kubernetes Secret named `booking-config` containing DATABASE_URL, REDIS_URL and TENANT_API_KEYS (use a secure process, not committed values). Apply the migration Job and wait for success before applying `api.yaml`. The service is ClusterIP; use a local port-forward for development.
+The [Slotline Helm chart](deploy/helm/README.md) packages the API, independent publisher and worker, an internal Service and a pre-install/pre-upgrade migration Job. It supports the local PostgreSQL queue or SQS with the Terraform-matched EKS Pod Identity service accounts, and optional TLS-terminating ALB ingress (disabled by default). Supply separate existing Secrets before installation; no credentials are generated or committed by the chart. Helm lint and manifest tests are configured in CI. No cluster deployment or real AWS calls have been performed. The raw templates in `deploy/k8s/` remain an API-only development alternative; do not apply both deployment methods.
 
 ## Next milestones
 
 - Add queue-depth/DLQ monitoring and an authorized AWS integration test; SQS/DLQ and scoped IAM are defined in Terraform.
-- Add Helm packaging and AWS ALB ingress; validate the Kubernetes deployment and Terraform plan without provisioning paid resources automatically.
+- Verify the Helm chart on an authorized Kubernetes cluster and the AWS Load Balancer Controller with actual TLS, DNS, and Pod Identity; review the Terraform plan before provisioning paid resources.
 - Strengthen tenant authentication with OIDC/RBAC and PostgreSQL row-level security.
 - Add OpenTelemetry traces, queue metrics, alerting/runbooks and load tests.
 - Add cursor pagination, calendar availability, booking cancellation and dashboard improvements.

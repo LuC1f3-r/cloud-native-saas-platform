@@ -1,0 +1,24 @@
+{{- if not (has .Values.queue.transport (list "local" "sqs")) -}}
+{{- fail "queue.transport must be local or sqs" -}}
+{{- end -}}
+{{- if eq .Values.queue.transport "sqs" -}}
+{{- if ne .Release.Namespace "slotline" -}}
+{{- fail "SQS mode requires namespace slotline to match Terraform EKS Pod Identity associations" -}}
+{{- end -}}
+{{- if not (hasPrefix "https://" .Values.queue.url) -}}
+{{- fail "SQS mode requires an HTTPS queue.url" -}}
+{{- end -}}
+{{- if empty .Values.queue.region -}}
+{{- fail "SQS mode requires queue.region" -}}
+{{- end -}}
+{{- else if or .Values.queue.url .Values.queue.region -}}
+{{- fail "local mode must not specify queue.url or queue.region" -}}
+{{- end -}}
+{{- if .Values.ingress.enabled -}}
+{{- if not (has .Values.ingress.scheme (list "internal" "internet-facing")) -}}
+{{- fail "ingress.scheme must be internal or internet-facing" -}}
+{{- end -}}
+{{- if or (empty .Values.ingress.host) (empty .Values.ingress.certificateArn) -}}
+{{- fail "ALB ingress requires ingress.host and ingress.certificateArn" -}}
+{{- end -}}
+{{- end -}}
